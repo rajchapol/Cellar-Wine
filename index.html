@@ -4388,6 +4388,20 @@ const EN = {
   "กำลังเล่นแบบแอปที่ติดตั้งแล้ว · เล่นออฟไลน์ได้ · เกมอัปเดตเองเมื่อมีเน็ต": "Playing the installed app · works offline · updates itself when online",
   "ติดตั้งเกมเป็นแอปบนหน้าจอโฮม เปิดเต็มจอ และเล่นได้แม้ไม่มีอินเทอร์เน็ต": "Install the game as an app on your home screen — full screen, and playable without internet",
   "ติดตั้งแล้ว": "Installed",
+  "ส่งออกเซฟ": "Export save",
+  "นำเข้าเซฟ": "Import save",
+  "แชร์ไฟล์": "Share file",
+  "ย้ายเซฟจาก Safari ไปแอปที่ติดตั้ง (หรือย้ายเครื่อง): กดคัดลอกที่นี่ แล้วเปิดเกมอีกที่ ไปที่ นำเข้าเซฟ และวางโค้ด": "Moving from Safari to the installed app (or to another device): tap Copy here, open the game in the other place, go to Import save and paste the code",
+  "เลือกข้อความแล้ว — กดค้างแล้วเลือกคัดลอก": "Text selected — press and hold, then choose Copy",
+  "แชร์ไม่สำเร็จ — ใช้ปุ่มคัดลอกแทน": "Couldn't share — use Copy instead",
+  "เลือกไฟล์เซฟ": "Choose save file",
+  "ไฟล์ใหญ่เกินไป ไม่ใช่ไฟล์เซฟ": "That file is too large to be a save file",
+  "อ่านไฟล์ไม่สำเร็จ": "Couldn't read the file",
+  "เซฟที่จะนำเข้า": "Save to import",
+  "เกมปัจจุบัน (สัปดาห์": "Your current game (week",
+  "จะถูกแทนที่": "will be replaced",
+  "ยืนยันนำเข้า": "Import",
+  "พื้นที่เก็บข้อมูลในเครื่องเต็ม นำเข้าไม่สำเร็จ": "This device's storage is full — import failed",
 };
 function T(s){ if(LANG!=='en') return s; const v=EN[s]; return v===undefined ? s : v; }
 function TA(s){ return T(s).replace(/"/g,'&quot;'); }
@@ -7332,7 +7346,7 @@ const GUIDE = [
 ];
 
 /* ---------- GAME STATE ---------- */
-const VERSION = '5.9';
+const VERSION = '5.9.1';
 const SAVE_KEY = 'cellarAndVine_save_v3';
 const freshState = () => ({
   week:1,
@@ -10744,6 +10758,8 @@ function openMoreSheet(){
     {id:'tbLang', ic:'globe', t:LANG==='en'?T('ภาษาไทย'):'English'},
     {id:'tbSave', ic:'save', t:T('บันทึก')},
     {id:'tbLoad', ic:'load', t:T('โหลด')},
+    {act:'export', ic:'upload', t:T('ส่งออกเซฟ')},
+    {act:'import', ic:'download', t:T('นำเข้าเซฟ')},
     {id:'tbNew', ic:'sprout', t:T('เกมใหม่'), cls:'danger'},
   ];
   if(!isStandalone()) tools.unshift({act:'install', ic:'phone', t:T('ติดตั้งเกม'), cls:'hl'});
@@ -10756,6 +10772,8 @@ function openMoreSheet(){
   // the top-bar buttons stay in the page (hidden on phones), so reuse their handlers
   m.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{ closeModal(); const t=document.getElementById(b.dataset.tool); if(t) t.click(); });
   m.querySelectorAll('[data-act="install"]').forEach(b=>b.onclick=()=>{ closeModal(); installApp(); });
+  m.querySelectorAll('[data-act="export"]').forEach(b=>b.onclick=()=>{ closeModal(); sfx('click'); openExport(); });
+  m.querySelectorAll('[data-act="import"]').forEach(b=>b.onclick=()=>{ closeModal(); sfx('click'); openImport(); });
   bg.classList.add('show','sheet-bg');
   modalFocusList=[...m.querySelectorAll('button')]; modalFocusIndex=0;
 }
@@ -12162,33 +12180,49 @@ function pageSettings(){
   if(bv) bv.oninput=()=>{ setBgmVolume(bv.value/100); };
 }
 
+function saveCode(){ return btoa(unescape(encodeURIComponent(JSON.stringify(G)))); }
+function saveFileName(){ return `cellar-and-vine-save-w${G.week}-${gameYear()}.txt`; }
 function openExport(){
-  const code=btoa(unescape(encodeURIComponent(JSON.stringify(G))));
+  const code=saveCode();
   const m=document.getElementById('modal');
+  // a phone can hand the file straight to LINE, Files, AirDrop or Drive
+  let canShareFile=false;
+  try{ canShareFile = !!(navigator.canShare && navigator.canShare({files:[new File([code], saveFileName(), {type:'text/plain'})]})); }catch(e){}
+  m.className='modal';
   m.innerHTML=`<h3>${T("ส่งออกโค้ดเซฟ")}</h3>
     <div class="body" style="font-size:13px">${T("คัดลอกข้อความด้านล่างไปเก็บไว้ แล้วนำไป \"นำเข้า\" บนเครื่องอื่นได้")}</div>
-    <textarea id="expTxt" style="width:100%;height:120px;border-radius:10px;border:2px solid var(--line);padding:10px;font-size:11px;font-family:monospace;resize:none">${code}</textarea>
-    <div class="row" style="justify-content:center;gap:10px;margin-top:12px">
+    <textarea id="expTxt" readonly style="width:100%;height:110px;border-radius:10px;border:2px solid var(--line);padding:10px;font-size:11px;font-family:monospace;resize:none;background:var(--parchment);color:var(--ink)">${code}</textarea>
+    <div class="wine-sub" style="margin-top:6px">${T("สัปดาห์")} ${G.week} · ${T("เงินสด")} ${fmtK(G.cash)} · ${T("บทที่")} ${Math.min(G.chapter+1, CHAPTERS.length)}</div>
+    <div class="row" style="justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap">
       <button class="btn gold" id="copyBtn" data-focus="modal"><span class="bic">${lineIcon('edit',16)}</span>${T("คัดลอก")}</button>
+      ${canShareFile?`<button class="btn" id="shareBtn" data-focus="modal"><span class="bic">${lineIcon('share',16)}</span>${T("แชร์ไฟล์")}</button>`:''}
       <button class="btn sage" id="dlBtn" data-focus="modal"><span class="bic">${lineIcon('download',16)}</span>${T("ดาวน์โหลดไฟล์")}</button>
       <button class="btn ghost" id="btnClose" data-focus="modal">${T("ปิด")}</button>
-    </div>`;
+    </div>
+    <div class="wine-sub" style="margin-top:12px;line-height:1.6">${lineIcon('phone',14)} ${T("ย้ายเซฟจาก Safari ไปแอปที่ติดตั้ง (หรือย้ายเครื่อง): กดคัดลอกที่นี่ แล้วเปิดเกมอีกที่ ไปที่ นำเข้าเซฟ และวางโค้ด")}</div>`;
   document.getElementById('modalBg').classList.add('show');
+  const fallbackCopy=()=>{ const t=document.getElementById('expTxt'); t.focus(); t.select(); t.setSelectionRange(0, t.value.length);
+    let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+    toast(ok?T('คัดลอกแล้ว'):T('เลือกข้อความแล้ว — กดค้างแล้วเลือกคัดลอก'), ok?'good':'gold'); };
   document.getElementById('copyBtn').onclick=()=>{
-    const t=document.getElementById('expTxt'); t.select();
-    try{ navigator.clipboard.writeText(t.value); toast(T('คัดลอกแล้ว'),'good'); }
-    catch(e){ document.execCommand('copy'); toast(T('คัดลอกแล้ว'),'good'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(()=>toast(T('คัดลอกแล้ว'),'good')).catch(fallbackCopy);
+    } else fallbackCopy();
   };
-  // Downloading a file is far more reliable than copy/paste on a phone, and it
-  // gives players a real backup they can keep if they clear their browser.
+  const sh=document.getElementById('shareBtn');
+  if(sh) sh.onclick=()=>{
+    const file=new File([code], saveFileName(), {type:'text/plain'});
+    navigator.share({files:[file], title:'Cellar & Vine save'}).catch(err=>{ if(!err || err.name!=='AbortError') toast(T('แชร์ไม่สำเร็จ — ใช้ปุ่มคัดลอกแทน'),'bad'); });
+  };
+  // Downloading a file gives players a real backup they can keep if they
+  // clear their browser.
   const dl=document.getElementById('dlBtn');
   if(dl) dl.onclick=()=>{
     try{
       const blob=new Blob([code],{type:'text/plain'});
       const url=URL.createObjectURL(blob);
       const a=document.createElement('a');
-      a.href=url;
-      a.download=`cellar-and-vine-save-w${G.week}-${gameYear()}.txt`;
+      a.href=url; a.download=saveFileName();
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(url), 1000);
       toast(T('ดาวน์โหลดไฟล์เซฟแล้ว'),'good');
@@ -12197,28 +12231,80 @@ function openExport(){
   document.getElementById('btnClose').onclick=closeModal;
   modalFocusables();
 }
+// Read a save code (or the raw JSON of a save). Spaces and line breaks that
+// chat apps add when a long code is pasted are ignored. Returns the save
+// object, or null when the text isn't a Cellar & Vine save.
+function parseSaveCode(text){
+  const t=(text||'').trim(); if(!t) return null;
+  let data=null;
+  try{ data = t[0]==='{' ? JSON.parse(t) : JSON.parse(decodeURIComponent(escape(atob(t.replace(/\s+/g,''))))); }catch(e){ return null; }
+  const ok = data && typeof data==='object' && typeof data.week==='number' && typeof data.cash==='number' && data.cellar && typeof data.cellar==='object';
+  return ok ? data : null;
+}
 function openImport(){
   const m=document.getElementById('modal');
+  m.className='modal';
   m.innerHTML=`<h3>${T("นำเข้าโค้ดเซฟ")}</h3>
     <div class="body" style="font-size:13px">${T("วางโค้ดเซฟที่ส่งออกไว้ แล้วกดกู้คืน (จะเขียนทับเกมปัจจุบัน)")}</div>
-    <textarea id="impTxt" placeholder="${TA("วางโค้ดที่นี่...")}" style="width:100%;height:120px;border-radius:10px;border:2px solid var(--line);padding:10px;font-size:11px;font-family:monospace;resize:none"></textarea>
-    <div class="row" style="justify-content:center;gap:10px;margin-top:12px">
+    <textarea id="impTxt" placeholder="${TA("วางโค้ดที่นี่...")}" style="width:100%;height:110px;border-radius:10px;border:2px solid var(--line);padding:10px;font-size:11px;font-family:monospace;resize:none;background:var(--parchment);color:var(--ink)"></textarea>
+    <input type="file" id="impFile" accept=".txt,.json,text/plain,application/json" style="display:none">
+    <div id="impInfo"></div>
+    <div class="row" id="impBtns" style="justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn" id="impPick" data-focus="modal"><span class="bic">${lineIcon('load',16)}</span>${T("เลือกไฟล์เซฟ")}</button>
       <button class="btn sage" id="impBtn" data-focus="modal"><span class="bic">${lineIcon('download',16)}</span>${T("กู้คืน")}</button>
       <button class="btn ghost" id="btnClose" data-focus="modal">${T("ปิด")}</button>
     </div>`;
   document.getElementById('modalBg').classList.add('show');
-  document.getElementById('impBtn').onclick=()=>{
-    try{
-      const raw=decodeURIComponent(escape(atob(document.getElementById('impTxt').value.trim())));
-      const data=JSON.parse(raw);
-      G=Object.assign(freshState(), data);
-      WINES.forEach(w=>{ if(!(w.id in G.prices)){ G.prices[w.id]=w.base; G.priceHist[w.id]=[w.base]; } });
-      saveGame(true); closeModal(); renderTop(); routePage();
-      toast(T('กู้คืนเซฟสำเร็จ!'),'gold');
-    }catch(e){ toast(T('โค้ดเซฟไม่ถูกต้อง'),'bad'); }
+  const txt=document.getElementById('impTxt'), info=document.getElementById('impInfo');
+  const fileIn=document.getElementById('impFile');
+  document.getElementById('impPick').onclick=()=>fileIn.click();
+  fileIn.onchange=()=>{
+    const f=fileIn.files&&fileIn.files[0]; if(!f) return;
+    if(f.size>8e6){ toast(T('ไฟล์ใหญ่เกินไป ไม่ใช่ไฟล์เซฟ'),'bad'); return; }
+    const r=new FileReader();
+    r.onload=()=>{ txt.value=String(r.result||''); review(); };
+    r.onerror=()=>toast(T('อ่านไฟล์ไม่สำเร็จ'),'bad');
+    r.readAsText(f);
   };
+  // show what's in the save and ask before it replaces the current game
+  const review=()=>{
+    const data=parseSaveCode(txt.value);
+    if(!data){ info.innerHTML=''; toast(T('โค้ดเซฟไม่ถูกต้อง'),'bad'); sfx('bad'); return; }
+    const ch=Math.min((data.chapter||0)+1, CHAPTERS.length);
+    info.innerHTML=`<div class="card" style="margin-top:10px;border-color:var(--gold);padding:12px 14px">
+      <b style="color:var(--wine)">${T("เซฟที่จะนำเข้า")}</b>
+      <div style="font-size:13px;margin-top:4px">${T("สัปดาห์")} ${data.week} · ${T("เงินสด")} ${fmtK(data.cash)} · ${T("บทที่")} ${ch} · ${T("ไวน์")} ${Object.values(data.cellar).reduce((a,c)=>a+((c&&c.qty)||0),0)} ${T("ขวด")}</div>
+      <div class="wine-sub" style="margin-top:4px;color:var(--down)">${T("เกมปัจจุบัน (สัปดาห์")} ${G.week}) ${T("จะถูกแทนที่")}</div>
+      <div class="row" style="justify-content:center;gap:10px;margin-top:10px">
+        <button class="btn gold" id="impYes">${T("ยืนยันนำเข้า")}</button>
+        <button class="btn ghost" id="impNo">${T("ยกเลิก")}</button>
+      </div></div>`;
+    document.getElementById('impNo').onclick=()=>{ info.innerHTML=''; };
+    document.getElementById('impYes').onclick=()=>applyImport(data);
+    modalFocusables();
+  };
+  document.getElementById('impBtn').onclick=review;
   document.getElementById('btnClose').onclick=closeModal;
   modalFocusables();
+}
+// Put the save where a normal save lives and load it the normal way, so an
+// imported save from an older version gets every migration loadGame applies.
+// If anything fails the previous game is put back untouched.
+function applyImport(data){
+  let prev=null; try{ prev=localStorage.getItem(SAVE_KEY); }catch(e){}
+  const before=JSON.stringify(G);
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    if(!loadGame()) throw new Error('load');
+    saveGame(true);
+    closeModal(); renderTop(); routePage();
+    sfx('fanfare'); toast(T('กู้คืนเซฟสำเร็จ!'),'gold');
+  }catch(e){
+    try{ if(prev!==null) localStorage.setItem(SAVE_KEY, prev); else localStorage.removeItem(SAVE_KEY); }catch(e2){}
+    try{ G=JSON.parse(before); }catch(e3){}
+    const quota = e && (e.name==='QuotaExceededError' || e.code===22 || e.code===1014);
+    toast(quota?T('พื้นที่เก็บข้อมูลในเครื่องเต็ม นำเข้าไม่สำเร็จ'):T('โค้ดเซฟไม่ถูกต้อง'),'bad');
+  }
 }
 function openBank(rescue){
   const m=document.getElementById('modal');

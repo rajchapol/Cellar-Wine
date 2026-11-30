@@ -4,7 +4,7 @@
    (a new version shows up on the next launch while online) and falls back to
    the saved copy when there is no connection. Bump CACHE on each release so
    old copies are cleared. */
-const CACHE = 'cellar-vine-5.9';
+const CACHE = 'cellar-vine-5.9.1';
 const CORE = [
   './',
   './manifest.webmanifest',
