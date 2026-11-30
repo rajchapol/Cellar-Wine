@@ -1,0 +1,19 @@
+{
+  "name": "Cellar & Vine",
+  "short_name": "Cellar & Vine",
+  "description": "เกมบริหารร้านไวน์และเซลลาร์",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3E9D6",
+  "theme_color": "#7B2C3A",
+  "lang": "th",
+  "categories": ["games", "simulation"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
